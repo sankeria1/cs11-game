@@ -69,7 +69,8 @@ int main() {
     // Full-cell draw scaling (should prevent dash clipping)
     const float Sprite_scale = Character_draw_height / 26.0f;
     const float Scaled_frame_size = Frame_size * Sprite_scale;
-    const float Bottom_padding = 4.0f * Sprite_scale;
+    const float Character_bottom_padding = 4.0f * Sprite_scale;
+    const float Dash_bottom_padding = 5.0f * Sprite_scale;
 
     const int Grid_x = (Window_width - Columns * Cell_size) / 2;
     const int Grid_y = (Window_height - Rows * Cell_size) / 2;
@@ -99,8 +100,8 @@ int main() {
 
     //Hitbox
     Rectangle Hitbox = {
-        Grid_x + (Columns * Cell_size - Cell_size) / 2.0f,
-        Grid_y + (Rows - 2) * Cell_size,
+        Grid_x + (Columns / 2) * Cell_size,
+        Grid_y + Rows * Cell_size - Cell_size,
         Cell_size,
         Cell_size
     };
@@ -449,7 +450,8 @@ int main() {
             
             Rectangle Destination = {
                 Hitbox.x + (Hitbox.width - Scaled_frame_size) / 2.0f,
-                Hitbox.y + Hitbox.height - Scaled_frame_size + Bottom_padding,
+                Hitbox.y + Hitbox.height - Scaled_frame_size +
+                    (Is_dashing ? Dash_bottom_padding : Character_bottom_padding),
                 Scaled_frame_size,
                 Scaled_frame_size
             };
