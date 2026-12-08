@@ -23,11 +23,11 @@ const Color Block_colors[8] = {
 };
 
 // func declarations
-int Can_place_block(int [20][10], int, int, int); 
-void Place_block(int [20][10], int, int, int);
+int Can_place_block(int [20][10], int [5][2], int, int, int); 
+void Place_block(int [20][10], int [5][2], int, int, int, int);
 void Clear_full_rows(int [20][10]);
 Texture2D LoadSprite(const char relativePath[]);
-int Check_grid_collision(Rectangle, int [20][10], int, int, int, Rectangle*);
+int Check_grid_collision(Rectangle, int [20][10], int, int, int, Rectangle *);
 
 int main() {
     const int Window_width = 800;
@@ -56,7 +56,7 @@ int main() {
     float Dash_start_x = 0.0f;
     float Dash_target_x = 0.0f;
     int Dash_frame = 0;
-    
+
     //Grid implementation
     const int Rows = 20;
     const int Columns = 10;
@@ -82,13 +82,24 @@ int main() {
     int Next_piece = GetRandomValue(0, 7);
     int Falling_x = (Columns - Block_widths[Falling_piece]) / 2;
     int Falling_y = 0;
+    
+    // Coordinates of the currently falling block. (change when it rotates)
+    int Active_cells[5][2] = {0};
+    int Active_width = Block_widths[Falling_piece];
+    int Active_height = Block_heights[Falling_piece];
+    
+    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++){
+        Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2];
+        Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1];
+    }
+    
     float Block_fall_timer = 0.0f;
     const float Block_fall_interval = 0.5f;
     int Game_over = 0;
 
     //Hitbox
     Rectangle Hitbox = {
-        Grid_x + 4 * Cell_size,
+        Grid_x + (Columns * Cell_size - Cell_size) / 2.0f,
         Grid_y + (Rows - 2) * Cell_size,
         Cell_size,
         Cell_size
@@ -107,172 +118,228 @@ int main() {
         
         if (!Game_over)
         {
+            // Left Arrow
+            if (IsKeyPressed(KEY_LEFT)) {
+                if (Can_place_block(Grid, Active_cells,
+                    Block_cell_counts[Falling_piece], Falling_x - 1, Falling_y)) {
+                    Falling_x--;
+                }
+            }
+            
+            //Right Arrow
+            if (IsKeyPressed(KEY_RIGHT)) {
+                if (Can_place_block(Grid, Active_cells,
+                    Block_cell_counts[Falling_piece], Falling_x + 1, Falling_y)) {
+                    Falling_x++;
+                }
+            }
+            
+            //Up Arrow
+            if (IsKeyPressed(KEY_UP)) {
+                int Rotated_cells[5][2] = {0};
+                int New_width = Active_height;
+                int New_height = Active_width;
+
+                for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+                    int Old_x = Active_cells[Cell][0];
+                    int Old_y = Active_cells[Cell][1];
+
+                    Rotated_cells[Cell][0] = Active_height - 1 - Old_y;
+                    Rotated_cells[Cell][1] = Old_x;
+                }
+
+                if (Can_place_block(Grid, Rotated_cells,
+                    Block_cell_counts[Falling_piece], Falling_x, Falling_y)) {
+
+                    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+                        Active_cells[Cell][0] = Rotated_cells[Cell][0];
+                        Active_cells[Cell][1] = Rotated_cells[Cell][1];
+                    }
+
+                    Active_width = New_width;
+                    Active_height = New_height;
+                }
+            }
+            
+            //Down Arrow
+            float Current_fall_interval = IsKeyDown(KEY_DOWN) ? 0.05f : Block_fall_interval;
+            
             Block_fall_timer += Delta_time;
 
             while (Block_fall_timer >= Block_fall_interval && !Game_over) {
 
-                Block_fall_timer -= Block_fall_interval;
+                Block_fall_timer -= Current_fall_interval;
 
-                if (Can_place_block(Grid, Falling_piece, Falling_x, Falling_y + 1)) {
+                if (Can_place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y + 1)) {
                     Falling_y++;
                 }
                 else {
-                    Place_block(Grid, Falling_piece, Falling_x, Falling_y);
+                    Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_piece + 1);
                     Clear_full_rows(Grid);
 
                     // Check if newly locked block buried the character
-                    if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, 0))
-                    {
+                    if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, 0)){
                         Game_over = 1;
                     }
 
                     Falling_piece = Next_piece;
                     Next_piece = GetRandomValue(0, 7);
-                    Falling_x = (Columns - Block_widths[Falling_piece]) / 2;
+                    
+                    Active_width = Block_widths[Falling_piece];
+                    Active_height = Block_heights[Falling_piece];
+
+                    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+                        Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2];
+                        Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1];
+                    }
+                    
+                    Falling_x = (Columns - Active_width) / 2;
                     Falling_y = 0;
-                    if (!Can_place_block(Grid, Falling_piece, Falling_x, Falling_y)) {
+                    if (!Can_place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y)) {
                         Game_over = 1;
                     }
+                    
+                    Block_fall_timer = 0.0f;
+                    break;
                 }
             }
         }
 
-        if (!Game_over) {
-            // Grid boundaries
-            float Min_x = Grid_x;
-            float Max_x = Grid_x + (Columns * Cell_size) - Hitbox.width;
+        // Grid boundaries
+        float Min_x = Grid_x;
+        float Max_x = Grid_x + (Columns * Cell_size) - Hitbox.width;
 
-            if (Hitbox.x < Min_x) Hitbox.x = Min_x;
-            if (Hitbox.x > Max_x) Hitbox.x = Max_x;
-            //dash movement
-            if (IsKeyPressed(KEY_A) && !Is_dashing)
-                {
-                    Facing_right = 0;
-                    Dash_start_x = Hitbox.x;
-                    Dash_target_x = Hitbox.x - Cell_size;
-                    if (Dash_target_x < Min_x) Dash_target_x = Min_x;
+        if (Hitbox.x < Min_x) Hitbox.x = Min_x;
+        if (Hitbox.x > Max_x) Hitbox.x = Max_x;
+        //dash movement
+        if (IsKeyPressed(KEY_A) && !Is_dashing)
+            {
+                Facing_right = 0;
+                Dash_start_x = Hitbox.x;
+                Dash_target_x = Hitbox.x - Cell_size;
+                if (Dash_target_x < Min_x) Dash_target_x = Min_x;
 
-                    Is_dashing = 1;
-                    Dash_timer = 0.0f;
-                    Dash_frame = 0;
-                    if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
-                }
-
-            if (IsKeyPressed(KEY_D) && !Is_dashing)
-                {
-                    Facing_right = 1;
-                    Dash_start_x = Hitbox.x;
-                    Dash_target_x = Hitbox.x + Cell_size;
-                    if (Dash_target_x > Max_x) Dash_target_x = Max_x;
-
-                    Is_dashing = 1;
-                    Dash_timer = 0.0f;
-                    Dash_frame = 0;
-                    if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
-                }
-
-            // Jump
-            if (IsKeyPressed(KEY_W) && On_ground) {
-                Velocity_y = Jump_force;
-                On_ground = 0;
+                Is_dashing = 1;
+                Dash_timer = 0.0f;
+                Dash_frame = 0;
+                if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
             }
 
-            float Current_gravity = Is_dashing ? (Gravity * 0.8f) : Gravity;
-            Velocity_y += Current_gravity * Delta_time;
-            Hitbox.y += Velocity_y * Delta_time;
+        if (IsKeyPressed(KEY_D) && !Is_dashing)
+            {
+                Facing_right = 1;
+                Dash_start_x = Hitbox.x;
+                Dash_target_x = Hitbox.x + Cell_size;
+                if (Dash_target_x > Max_x) Dash_target_x = Max_x;
+
+                Is_dashing = 1;
+                Dash_timer = 0.0f;
+                Dash_frame = 0;
+                if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
+            }
+
+        // Jump
+        if (IsKeyPressed(KEY_W) && On_ground) {
+            Velocity_y = Jump_force;
             On_ground = 0;
+        }
 
-            //Vertical block collision (landing & bumping)
-            Rectangle Vertical_block;
-            if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, &Vertical_block))
+        float Current_gravity = Is_dashing ? (Gravity * 0.8f) : Gravity;
+        Velocity_y += Current_gravity * Delta_time;
+        Hitbox.y += Velocity_y * Delta_time;
+        On_ground = 0;
+
+        //Vertical block collision (landing & bumping)
+        Rectangle Vertical_block;
+        if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, &Vertical_block))
+        {
+            if (Velocity_y > 0) // falling onto top of block
             {
-                if (Velocity_y > 0) // falling onto top of block
-                {
-                    Hitbox.y = Vertical_block.y - Hitbox.height;
-                    Velocity_y = 0;
-                    On_ground = 1;
-                }
-                else if (Velocity_y < 0)
-                {
-                    Hitbox.y = Vertical_block.y + Vertical_block.height;
-                    Velocity_y = 0;
-                }
+                Hitbox.y = Vertical_block.y - Hitbox.height;
+                Velocity_y = 0;
+                On_ground = 1;
+            }
+            else if (Velocity_y < 0)
+            {
+                Hitbox.y = Vertical_block.y + Vertical_block.height;
+                Velocity_y = 0;
+            }
+        }
+
+        // ground collision
+        float Ground_y = Grid_y + (Rows * Cell_size) - Hitbox.height;
+        if (Hitbox.y >= Ground_y)
+        {
+            Hitbox.y = Ground_y;
+            if (Velocity_y > 0)
+            {
+                Velocity_y = 0;
+                On_ground = 1;
             }
 
-            // ground collision
-            float Ground_y = Grid_y + (Rows * Cell_size) - Hitbox.height;
-            if (Hitbox.y >= Ground_y)
+        }
+        // Sensor when standing on a block
+        Rectangle Foot_sensor = { Hitbox.x + 2.0f, Hitbox.y + Hitbox.height, Hitbox.width - 4.0f, 2.0f };
+        Rectangle Ground_block;
+        if (Velocity_y > 0 && Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size, &Ground_block))
+        {
+            if (Hitbox.y + Hitbox.height <= Ground_block.y + 2.0f)
             {
-                Hitbox.y = Ground_y;
-                if (Velocity_y > 0)
-                {
-                    Velocity_y = 0;
-                    On_ground = 1;
-                }
+                Hitbox.y = Ground_block.y - Hitbox.height;
+                Velocity_y = 0;
+                On_ground = 1;
             }
+        }
+        if (Is_dashing)
+        {
+            Dash_timer += Delta_time;
 
-            // Sensor when standing on a block
-            Rectangle Foot_sensor = { Hitbox.x + 2.0f, Hitbox.y + Hitbox.height, Hitbox.width - 4.0f, 2.0f };
-            Rectangle Ground_block;
-            if (Velocity_y > 0 && Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size, &Ground_block))
+            
+            float progress = Dash_timer / Dash_duration;
+            if (progress >= 1.0f) progress = 1.0f;
+
+            float Next_x = Dash_start_x + (Dash_target_x - Dash_start_x) * progress;
+            Rectangle Next_hitbox = Hitbox;
+            Next_hitbox.x = Next_x;
+
+            Rectangle Collided_block;
+
+            if (Check_grid_collision( Next_hitbox, Grid, Grid_x, Grid_y, Cell_size, &Collided_block))
             {
-                if (Hitbox.y + Hitbox.height <= Ground_block.y + 2.0f)
+                if (Dash_target_x > Dash_start_x)
                 {
-                    Hitbox.y = Ground_block.y - Hitbox.height;
-                    Velocity_y = 0;
-                    On_ground = 1;
+                    //moving right
+                    Hitbox.x = Collided_block.x - Hitbox.width;
                 }
-            }
-            if (Is_dashing)
-            {
-                Dash_timer += Delta_time;
-
-                float progress = Dash_timer / Dash_duration;
-                if (progress >= 1.0f) progress = 1.0f;
-
-                float Next_x = Dash_start_x + (Dash_target_x - Dash_start_x) * progress;
-                Rectangle Next_hitbox = Hitbox;
-                Next_hitbox.x = Next_x;
-
-                Rectangle Collided_block;
-
-                if (Check_grid_collision( Next_hitbox, Grid, Grid_x, Grid_y, Cell_size, &Collided_block))
-                {
-                    if (Dash_target_x > Dash_start_x)
-                    {
-                        //moving right
-                        Hitbox.x = Collided_block.x - Hitbox.width;
-                    }
-                    else{
-                        //moving left
-                        Hitbox.x = Collided_block.x + Collided_block.width;
-                    }
-                    Is_dashing = 0;
+                else{
+                    //moving left
+                    Hitbox.x = Collided_block.x + Collided_block.width;
                 }
-                else
-                {
-                    Hitbox.x = Next_x;
-
-                    Dash_frame = (int)(Dash_timer / Dash_frame_speed);
-                    if (Dash_frame >= Dash_frame_count) Dash_frame = Dash_frame_count - 1;
-
-                    // Snap to exact target cell
-                    if (Is_dashing && Dash_timer >= Dash_duration)
-                    {
-                        Hitbox.x = Dash_target_x;
-                        Is_dashing = 0;
-                    }
-                }
+            Is_dashing = 0;
             }
             else
             {
-                // Normal idle animation
-                Animation_time += Delta_time;
-                if (Animation_time >= 0.1f)
+                Hitbox.x = Next_x;
+                
+                Dash_frame = (int)(Dash_timer / Dash_frame_speed);
+                if (Dash_frame >= Dash_frame_count) Dash_frame = Dash_frame_count - 1;
+
+                // Snap to exact target cell
+                if (Is_dashing && Dash_timer >= Dash_duration)
                 {
-                    Animation_time -= 0.1f;
-                    Character_frame = (Character_frame + 1) % Character_frame_count;
+                    Hitbox.x = Dash_target_x;
+                    Is_dashing = 0;
                 }
+            }
+        }
+        else
+        {
+            // Normal idle animation 
+            Animation_time += Delta_time;
+            if (Animation_time >= 0.1f)
+            {
+                Animation_time -= 0.1f;
+                Character_frame = (Character_frame + 1) % Character_frame_count;
             }
         }
 
@@ -313,8 +380,8 @@ int main() {
 
         if (!Game_over) {
             for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
-                int Column = Falling_x + Block_cells[Falling_piece][Cell * 2];
-                int Row = Falling_y + Block_cells[Falling_piece][Cell * 2 + 1];
+                int Column = Falling_x + Active_cells[Cell][0];
+                int Row = Falling_y + Active_cells[Cell][1];
                 DrawRectangle(
                     Grid_x + (Column * Cell_size) + 1,
                     Grid_y + (Row * Cell_size) + 1,
@@ -411,11 +478,10 @@ int main() {
     return 0;
 }
 
-//Function definitions 
-int Can_place_block(int Grid[20][10], int Piece_index, int Piece_x, int Piece_y) {
-    for (int Cell = 0; Cell < Block_cell_counts[Piece_index]; Cell++) {
-        int X = Piece_x + Block_cells[Piece_index][Cell * 2];
-        int Y = Piece_y + Block_cells[Piece_index][Cell * 2 + 1];
+int Can_place_block(int Grid[20][10], int Cells[5][2], int Cell_count, int Piece_x, int Piece_y) {
+    for (int Cell = 0; Cell < Cell_count; Cell++) {
+        int X = Piece_x + Cells[Cell][0];
+        int Y = Piece_y + Cells[Cell][1];
         if (X < 0 || X >= 10 || Y < 0 || Y >= 20 || Grid[Y][X] != 0) {
             return 0;
         }
@@ -424,11 +490,11 @@ int Can_place_block(int Grid[20][10], int Piece_index, int Piece_x, int Piece_y)
     return 1;
 }
 
-void Place_block(int Grid[20][10], int Piece_index, int Piece_x, int Piece_y) {
-    for (int Cell = 0; Cell < Block_cell_counts[Piece_index]; Cell++) {
-        int X = Piece_x + Block_cells[Piece_index][Cell * 2];
-        int Y = Piece_y + Block_cells[Piece_index][Cell * 2 + 1];
-        Grid[Y][X] = Piece_index + 1;
+void Place_block(int Grid[20][10], int Cells[5][2], int Cell_count, int Piece_x, int Piece_y, int Piece_color) {
+    for (int Cell = 0; Cell < Cell_count; Cell++) {
+        int X = Piece_x + Cells[Cell][0];
+        int Y = Piece_y + Cells[Cell][1];
+        Grid[Y][X] = Piece_color;
     }
 }
 
@@ -473,8 +539,7 @@ Texture2D LoadSprite(const char relativePath[]) // sprite loading function
     }
     return tex;
 }
-
-int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Grid_y, int Cell_size, Rectangle* Collided_block)
+int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Grid_y, int Cell_size, Rectangle *Collided_block)
 {
     const float inset = 2.0f;
     int left_col = (int)((Hitbox.x + inset - Grid_x) / Cell_size);
@@ -485,14 +550,12 @@ int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Gri
     for(int r = top_row; r <= bottom_row; r++){
         for(int c = left_col; c <= right_col; c++){
             if(r >= 0 && r < 20 && c >= 0 && c < 10){
-                if(Grid[r][c] !=0) {
+                if(Grid[r][c] !=0){
                     if (Collided_block != 0) {
-                        *Collided_block = (Rectangle){
-                            Grid_x + c * Cell_size,
-                            Grid_y + r * Cell_size,
-                            Cell_size,
-                            Cell_size
-                        };
+                        Collided_block->x = Grid_x + c * Cell_size;
+                        Collided_block->y = Grid_y + r * Cell_size;
+                        Collided_block->width = Cell_size;
+                        Collided_block->height = Cell_size;
                     }
                     return 1;
                 }
