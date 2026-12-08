@@ -88,7 +88,7 @@ int main() {
 
     //Hitbox
     Rectangle Hitbox = {
-        Grid_x + (Columns * Cell_size - Cell_size) / 2.0f,
+        Grid_x + 4 * Cell_size,
         Grid_y + (Rows - 2) * Cell_size,
         Cell_size,
         Cell_size
@@ -410,6 +410,7 @@ int main() {
     return 0;
 }
 
+//Function definitions 
 int Can_place_block(int Grid[20][10], int Piece_index, int Piece_x, int Piece_y) {
     for (int Cell = 0; Cell < Block_cell_counts[Piece_index]; Cell++) {
         int X = Piece_x + Block_cells[Piece_index][Cell * 2];
