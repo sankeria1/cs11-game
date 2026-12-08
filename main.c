@@ -51,7 +51,7 @@ int main()
     float Dash_start_x = 0.0f;
     float Dash_target_x = 0.0f;
     int Dash_frame = 0;
-
+    
     //Grid implementation
     const int Rows = 20;
     const int Columns = 10;
@@ -161,10 +161,10 @@ int main()
 
         // Jump
         if (IsKeyPressed(KEY_W) && On_ground)
-        {
+            {
             Velocity_y = Jump_force;
             On_ground = 0;
-        }
+            }
 
         float Current_gravity = Is_dashing ? (Gravity * 0.8f) : Gravity;
         Velocity_y += Current_gravity * Delta_time;
