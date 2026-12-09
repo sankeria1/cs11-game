@@ -3,23 +3,22 @@
 #include <stdlib.h>
 #include <time.h>
 
-const int Block_cells[8][10] = {
+const int Block_cells[7][8] = {
     {0, 0, 1, 0, 2, 0, 3, 0},
     {0, 0, 0, 1, 1, 1, 2, 1},
     {2, 0, 0, 1, 1, 1, 2, 1},
     {0, 0, 1, 0, 0, 1, 1, 1},
     {1, 0, 2, 0, 0, 1, 1, 1},
     {1, 0, 0, 1, 1, 1, 2, 1},
-    {0, 0, 1, 0, 1, 1, 2, 1},
-    {0, 0, 0, 1, 0, 2, 0, 3, 0, 4}
+    {0, 0, 1, 0, 1, 1, 2, 1}
 };
 
-const int Block_cell_counts[8] = {4, 4, 4, 4, 4, 4, 4, 5};
-const int Block_widths[8] = {4, 3, 3, 2, 3, 3, 3, 1};
-const int Block_heights[8] = {1, 2, 2, 2, 2, 2, 2, 5};
+const int Block_cell_counts[7] = {4, 4, 4, 4, 4, 4, 4};
+const int Block_widths[7] = {4, 3, 3, 2, 3, 3, 3};
+const int Block_heights[7] = {1, 2, 2, 2, 2, 2, 2};
 
-const Color Block_colors[8] = {
-    SKYBLUE, BLUE, ORANGE, YELLOW, GREEN, PURPLE, RED, PINK
+const Color Block_colors[7] = {
+    SKYBLUE, BLUE, ORANGE, YELLOW, GREEN, PURPLE, RED
 };
 
 // func declarations
@@ -148,7 +147,7 @@ int main() {
                     const int I_rotations[4][4][2] = {
                         {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
                         {{2, 0}, {2, 1}, {2, 2}, {2, 3}},
-                        {{0, 2}, {1, 2}, {2, 2}, {3, 2}},
+                        {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
                         {{1, 0}, {1, 1}, {1, 2}, {1, 3}}
                     };
 
