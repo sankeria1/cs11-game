@@ -76,11 +76,10 @@ int main() {
 
     int Grid[20][10] = {0};
 
-    int Falling_piece = GetRandomValue(0, 7);
-    int Next_piece = GetRandomValue(0, 7);
+    int Falling_piece = GetRandomValue(0, 6);
+    int Next_piece = GetRandomValue(0, 6);
     
-    int Rotation_size = (Falling_piece == 0) ? 4 :
-                        (Falling_piece == 7) ? 5 : 3;
+    int Rotation_size = (Falling_piece == 0) ? 4 : 3;
 
     int Falling_x = (Columns - Rotation_size) / 2;
     int Falling_y = 0;
@@ -148,7 +147,7 @@ int main() {
                         {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
                         {{2, 0}, {2, 1}, {2, 2}, {2, 3}},
                         {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
-                        {{1, 0}, {1, 1}, {1, 2}, {1, 3}}
+                        {{2, 0}, {2, 1}, {2, 2}, {2, 3}}
                     };
 
                     for (int Cell = 0; Cell < 4; Cell++) {
@@ -200,10 +199,9 @@ int main() {
                     }
 
                     Falling_piece = Next_piece;
-                    Next_piece = GetRandomValue(0, 7);
+                    Next_piece = GetRandomValue(0, 6);
                     
-                    Rotation_size = (Falling_piece == 0) ? 4 :
-                                    (Falling_piece == 7) ? 5 : 3;
+                    Rotation_size = (Falling_piece == 0) ? 4 :3;
 
                     int Offset_x = (Falling_piece == 3) ? 1 : 0;
                     int Offset_y = (Falling_piece == 0) ? 1 : 0;
