@@ -144,70 +144,34 @@ int main() {
             //Up Arrow
             if (IsKeyPressed(KEY_UP)) {
                 int Rotated_cells[5][2] = {0};
+            
                 int New_width = Active_height;
                 int New_height = Active_width;
-
-                if (Falling_piece == 4 || Falling_piece == 6) {
-                    int Next_state = (SZ_rotation_state + 1) % 4;
-
-                    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
-                        int Base_x = Block_cells[Falling_piece][Cell * 2];
-                        int Base_y = Block_cells[Falling_piece][Cell * 2 + 1];
-
-                        if (Next_state == 0) {
-                            Rotated_cells[Cell][0] = Base_x;
-                            Rotated_cells[Cell][1] = Base_y;
-                        }
-                        else if (Next_state == 1) {
-                            Rotated_cells[Cell][0] = 2 - Base_y;
-                            Rotated_cells[Cell][1] = Base_x;
-                        }
-                        else if (Next_state == 2) {
-                            Rotated_cells[Cell][0] = 2 - Base_x;
-                            Rotated_cells[Cell][1] = Base_y;
-                        }
-                        else {
-                            Rotated_cells[Cell][0] = 2 - Base_y;
-                            Rotated_cells[Cell][1] = 2 - Base_x;
-                        }
-                    }
-
-                    New_width = 3;
-                    New_height = 3;
-
-                    if (Can_place_block(Grid, Rotated_cells,
-                        Block_cell_counts[Falling_piece], Falling_x, Falling_y)) {
-
-                        for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
-                            Active_cells[Cell][0] = Rotated_cells[Cell][0];
-                            Active_cells[Cell][1] = Rotated_cells[Cell][1];
-                        }
-
-                        SZ_rotation_state = Next_state;
-                        Active_width = New_width;
-                        Active_height = New_height;
-                    }
+            
+                for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++){
+                    int Old_x = Active_cells[Cell][0];
+                    int Old_y = Active_cells[Cell][1];
+            
+                    Rotated_cells[Cell][0] = Active_height - 1 - Old_y;
+                    Rotated_cells[Cell][1] = Old_x;
                 }
-                else {
+            
+                int New_falling_x = Falling_x + (Active_width - New_width) / 2;
+                int New_falling_y = Falling_y + (Active_height - New_height) / 2;
+            
+                if (Can_place_block(Grid, Rotated_cells,
+                    Block_cell_counts[Falling_piece], New_falling_x, New_falling_y)) {
+            
                     for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
-                        int Old_x = Active_cells[Cell][0];
-                        int Old_y = Active_cells[Cell][1];
-
-                        Rotated_cells[Cell][0] = Active_height - 1 - Old_y;
-                        Rotated_cells[Cell][1] = Old_x;
+                        Active_cells[Cell][0] = Rotated_cells[Cell][0];
+                        Active_cells[Cell][1] = Rotated_cells[Cell][1];
                     }
-
-                    if (Can_place_block(Grid, Rotated_cells,
-                        Block_cell_counts[Falling_piece], Falling_x, Falling_y)) {
-
-                        for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
-                            Active_cells[Cell][0] = Rotated_cells[Cell][0];
-                            Active_cells[Cell][1] = Rotated_cells[Cell][1];
-                        }
-
-                        Active_width = New_width;
-                        Active_height = New_height;
-                    }
+            
+                    Falling_x = New_falling_x;
+                    Falling_y = New_falling_y;
+            
+                    Active_width = New_width;
+                    Active_height = New_height;
                 }
             }
             
