@@ -75,29 +75,27 @@ int main() {
     const int Grid_x = (Window_width - Columns * Cell_size) / 2;
     const int Grid_y = (Window_height - Rows * Cell_size) / 2;
 
-    
-
     int Grid[20][10] = {0};
 
     int Falling_piece = GetRandomValue(0, 7);
     int Next_piece = GetRandomValue(0, 7);
-    int Falling_x = (Columns - Block_widths[Falling_piece]) / 2;
+    
+    int Rotation_size = (Falling_piece == 0) ? 4 :
+                        (Falling_piece == 7) ? 5 : 3;
+
+    int Falling_x = (Columns - Rotation_size) / 2;
     int Falling_y = 0;
     
     // Coordinates of the currently falling block. (change when it rotates)
     int Active_cells[5][2] = {0};
-    int Active_width = Block_widths[Falling_piece];
-    int Active_height = Block_heights[Falling_piece];
-    int SZ_rotation_state = 0;
+    int Rotation_phase = 0;
 
-    if (Falling_piece == 4 || Falling_piece == 6) {
-        Active_width = 3;
-        Active_height = 3;
-    }
-    
-    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++){
-        Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2];
-        Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1];
+    int Offset_x = (Falling_piece == 3) ? 1 : 0;
+    int Offset_y = (Falling_piece == 0) ? 1 : 0;
+
+    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+        Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2] + Offset_x;
+        Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1] + Offset_y;
     }
     
     float Block_fall_timer = 0.0f;
@@ -142,36 +140,42 @@ int main() {
             }
             
             //Up Arrow
-            if (IsKeyPressed(KEY_UP)) {
+            if (IsKeyPressed(KEY_UP) && Falling_piece != 3) {
                 int Rotated_cells[5][2] = {0};
-            
-                int New_width = Active_height;
-                int New_height = Active_width;
-            
-                for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++){
-                    int Old_x = Active_cells[Cell][0];
-                    int Old_y = Active_cells[Cell][1];
-            
-                    Rotated_cells[Cell][0] = Active_height - 1 - Old_y;
-                    Rotated_cells[Cell][1] = Old_x;
+                int Next_phase = (Rotation_phase + 1) % 4;
+
+                if (Falling_piece == 0) {
+                    const int I_rotations[4][4][2] = {
+                        {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
+                        {{2, 0}, {2, 1}, {2, 2}, {2, 3}},
+                        {{0, 2}, {1, 2}, {2, 2}, {3, 2}},
+                        {{1, 0}, {1, 1}, {1, 2}, {1, 3}}
+                    };
+
+                    for (int Cell = 0; Cell < 4; Cell++) {
+                        Rotated_cells[Cell][0] = I_rotations[Next_phase][Cell][0];
+                        Rotated_cells[Cell][1] = I_rotations[Next_phase][Cell][1];
+                    }
                 }
-            
-                int New_falling_x = Falling_x + (Active_width - New_width) / 2;
-                int New_falling_y = Falling_y + (Active_height - New_height) / 2;
-            
+                else {
+                    for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+                        int Old_x = Active_cells[Cell][0];
+                        int Old_y = Active_cells[Cell][1];
+
+                        Rotated_cells[Cell][0] = 2 - Old_y;
+                        Rotated_cells[Cell][1] = Old_x;
+                    }
+                }
+
                 if (Can_place_block(Grid, Rotated_cells,
-                    Block_cell_counts[Falling_piece], New_falling_x, New_falling_y)) {
-            
+                    Block_cell_counts[Falling_piece], Falling_x, Falling_y)) {
+
                     for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
                         Active_cells[Cell][0] = Rotated_cells[Cell][0];
                         Active_cells[Cell][1] = Rotated_cells[Cell][1];
                     }
-            
-                    Falling_x = New_falling_x;
-                    Falling_y = New_falling_y;
-            
-                    Active_width = New_width;
-                    Active_height = New_height;
+
+                    Rotation_phase = Next_phase;
                 }
             }
             
@@ -199,15 +203,18 @@ int main() {
                     Falling_piece = Next_piece;
                     Next_piece = GetRandomValue(0, 7);
                     
-                    Active_width = Block_widths[Falling_piece];
-                    Active_height = Block_heights[Falling_piece];
+                    Rotation_size = (Falling_piece == 0) ? 4 :
+                                    (Falling_piece == 7) ? 5 : 3;
+
+                    int Offset_x = (Falling_piece == 3) ? 1 : 0;
+                    int Offset_y = (Falling_piece == 0) ? 1 : 0;
 
                     for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
-                        Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2];
-                        Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1];
+                        Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2] + Offset_x;
+                        Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1] + Offset_y;
                     }
-                    
-                    Falling_x = (Columns - Active_width) / 2;
+
+                    Falling_x = (Columns - Rotation_size) / 2;
                     Falling_y = 0;
                     if (!Can_place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y)) {
                         Game_over = 1;
@@ -218,7 +225,6 @@ int main() {
                 }
             }
         }
-
         // Grid boundaries
         float Min_x = Grid_x;
         float Max_x = Grid_x + (Columns * Cell_size) - Hitbox.width;
