@@ -21,12 +21,17 @@ const Color Block_colors[7] = {
     SKYBLUE, BLUE, ORANGE, YELLOW, GREEN, PURPLE, RED
 };
 
+int Collision_block_x = 0;
+int Collision_block_y = 0;
+int Collision_block_width = 0;
+int Collision_block_height = 0;
+
 // func declarations
 int Can_place_block(int [20][10], int [5][2], int, int, int); 
 void Place_block(int [20][10], int [5][2], int, int, int, int);
 void Clear_full_rows(int [20][10]);
 Texture2D LoadSprite(const char relativePath[]);
-int Check_grid_collision(Rectangle, int [20][10], int, int, int, Rectangle *);
+int Check_grid_collision(Rectangle, int [20][10], int, int, int);
 
 int main() {
     const int Window_width = 800;
@@ -99,6 +104,7 @@ int main() {
     float Block_fall_timer = 0.0f;
     const float Block_fall_interval = 0.5f;
     int Game_over = 0;
+    int Game_started = 0;
 
     //Hitbox
     Rectangle Hitbox = {
@@ -118,6 +124,55 @@ int main() {
     while (!WindowShouldClose()) {
 
         float Delta_time = GetFrameTime();
+
+        if (!Game_started)
+        {
+            Rectangle Start_button = {
+                (Window_width - 280) / 2.0f,
+                (Window_height - 80) / 2.0f + 80,
+                280,
+                80
+            };
+
+            Vector2 Mouse_position = GetMousePosition();
+            int Button_hovered = CheckCollisionPointRec(Mouse_position, Start_button);
+
+            if ((Button_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) ||
+                IsKeyPressed(KEY_ENTER) ||
+                IsKeyPressed(KEY_SPACE))
+            {
+                Game_started = 1;
+            }
+
+            BeginDrawing();
+            ClearBackground(BLACK);
+
+            const char *Title = "MODIFIED TETRIS";
+            int Title_width = MeasureText(Title, 48);
+            DrawText(
+                Title,
+                (Window_width - Title_width) / 2,
+                Window_height / 2 - 180,
+                48,
+                RAYWHITE
+            );
+
+            DrawRectangleRec(Start_button, Button_hovered ? SKYBLUE : BLUE);
+            DrawRectangleLinesEx(Start_button, 4, RAYWHITE);
+
+            const char *Start_label = "START GAME";
+            int Start_label_width = MeasureText(Start_label, 30);
+            DrawText(
+                Start_label,
+                (int)(Start_button.x + (Start_button.width - Start_label_width) / 2),
+                (int)(Start_button.y + (Start_button.height - 30) / 2),
+                30,
+                RAYWHITE
+            );
+
+            EndDrawing();
+            continue;
+        }
         
         if (!Game_over)
         {
@@ -194,7 +249,7 @@ int main() {
                     Clear_full_rows(Grid);
 
                     // Check if newly locked block buried the character
-                    if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, 0)){
+                    if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size)){
                         Game_over = 1;
                     }
 
@@ -268,8 +323,14 @@ int main() {
 
         //Vertical block collision (landing & bumping)
         Rectangle Vertical_block;
-        if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, &Vertical_block))
+        if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size))
         {
+            Vertical_block = (Rectangle){
+                Collision_block_x,
+                Collision_block_y,
+                Collision_block_width,
+                Collision_block_height
+            };
             if (Velocity_y > 0) // falling onto top of block
             {
                 Hitbox.y = Vertical_block.y - Hitbox.height;
@@ -298,8 +359,14 @@ int main() {
         // Sensor when standing on a block
         Rectangle Foot_sensor = { Hitbox.x + 2.0f, Hitbox.y + Hitbox.height, Hitbox.width - 4.0f, 2.0f };
         Rectangle Ground_block;
-        if (Velocity_y > 0 && Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size, &Ground_block))
+        if (Velocity_y > 0 && Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size))
         {
+            Ground_block = (Rectangle){
+                Collision_block_x,
+                Collision_block_y,
+                Collision_block_width,
+                Collision_block_height
+            };
             if (Hitbox.y + Hitbox.height <= Ground_block.y + 2.0f)
             {
                 Hitbox.y = Ground_block.y - Hitbox.height;
@@ -320,9 +387,14 @@ int main() {
             Next_hitbox.x = Next_x;
 
             Rectangle Collided_block;
-
-            if (Check_grid_collision( Next_hitbox, Grid, Grid_x, Grid_y, Cell_size, &Collided_block))
+            if (Check_grid_collision(Next_hitbox, Grid, Grid_x, Grid_y, Cell_size))
             {
+                Collided_block = (Rectangle){
+                    Collision_block_x,
+                    Collision_block_y,
+                    Collision_block_width,
+                    Collision_block_height
+                };
                 if (Dash_target_x > Dash_start_x)
                 {
                     //moving right
@@ -557,24 +629,22 @@ Texture2D LoadSprite(const char relativePath[]) // sprite loading function
     }
     return tex;
 }
-int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Grid_y, int Cell_size, Rectangle *Collided_block)
+int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Grid_y, int Cell_size)
 {
     const float inset = 2.0f;
     int left_col = (int)((Hitbox.x + inset - Grid_x) / Cell_size);
     int right_col = (int)((Hitbox.x + Hitbox.width - inset - Grid_x) / Cell_size);
     int top_row = (int)((Hitbox.y + inset - Grid_y) / Cell_size);
     int bottom_row = (int)((Hitbox.y + Hitbox.height - inset - Grid_y) / Cell_size);
-    
+
     for(int r = top_row; r <= bottom_row; r++){
         for(int c = left_col; c <= right_col; c++){
             if(r >= 0 && r < 20 && c >= 0 && c < 10){
                 if(Grid[r][c] !=0){
-                    if (Collided_block != 0) {
-                        Collided_block->x = Grid_x + c * Cell_size;
-                        Collided_block->y = Grid_y + r * Cell_size;
-                        Collided_block->width = Cell_size;
-                        Collided_block->height = Cell_size;
-                    }
+                    Collision_block_x = Grid_x + c * Cell_size;
+                    Collision_block_y = Grid_y + r * Cell_size;
+                    Collision_block_width = Cell_size;
+                    Collision_block_height = Cell_size;
                     return 1;
                 }
             }
