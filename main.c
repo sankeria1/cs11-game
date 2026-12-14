@@ -117,6 +117,7 @@ int main() {
     int Character_active = 1;
     int Score = 0;
     int Total_rows_cleared = 0;
+    int High_score = 0;
 
     //Hitbox
     Rectangle Hitbox = {
@@ -261,6 +262,34 @@ int main() {
 
                 if (Can_place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y + 1)) {
                     Falling_y++;
+
+                    int Updated_solid[20][10];
+
+                    for(int r = 0; r < 20; r++){
+                        for (int c = 0; c < 10; c++) {
+                            Updated_solid[r][c] = Grid[r][c];
+                        }
+                    }
+                    for (int i = 0; i < Block_cell_counts[Falling_piece]; i++) {
+                        int Column_x = Falling_x + Active_cells[i][0];
+                        int Column_y = Falling_y + Active_cells[i][1];
+                        if (Column_x >= 0 && Column_x < 10 && Column_y >= 0 && Column_y < 20) {
+                            Updated_solid[Column_y][Column_x] = 1;
+                        }
+                    }
+                    if (Check_grid_collision(Hitbox, Updated_solid, Grid_x, Grid_y, Cell_size)) {
+                           float Previous_y = Hitbox.y;
+
+                           Hitbox.y = Collision_block_y + Cell_size;
+
+                           // Check if there is enough space below
+                           if (Hitbox.y + Hitbox.height > Grid_y + Rows * Cell_size || Check_grid_collision(Hitbox, Updated_solid, Grid_x, Grid_y, Cell_size)) {
+                               // Character is trapped 
+                               Hitbox.y = Previous_y;
+                               Game_over = 1;
+                           }
+                           Velocity_y = 0;
+                    }      
                 }
                 else {
                     Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_texture + 1);
@@ -272,6 +301,10 @@ int main() {
                    if (Rows_cleared == 2) Score += 300;
                    if (Rows_cleared == 3) Score += 500;
                    if (Rows_cleared >= 4) Score += 800;
+
+                   if (Score > High_score){
+                       High_score = Score;
+                   }
 
 
                     // Check if newly locked block buried the character
@@ -359,6 +392,21 @@ int main() {
                 if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
             }
 
+            //Grid + falling piece collision detection
+            int Solid[20][10];
+            for (int r = 0; r < 20; r++) {
+                for (int c = 0; c < 10; c++) {
+                    Solid[r][c] = Grid[r][c];
+                }
+            }
+            for (int i = 0; i < Block_cell_counts[Falling_piece]; i++) {
+                int Column_x = Falling_x + Active_cells[i][0];
+                int Column_y = Falling_y + Active_cells[i][1];
+                if (Column_x >= 0 && Column_x < 10 && Column_y >= 0 && Column_y < 20) {
+                    Solid[Column_y][Column_x] = 1;
+                }
+            }
+        
             // Jump
             if (IsKeyPressed(KEY_W) && On_ground) {
                 Velocity_y = Jump_force;
@@ -368,31 +416,50 @@ int main() {
             // Gravity
             float Current_gravity = Is_dashing ? (Gravity * 0.8f) : Gravity;
             Velocity_y += Current_gravity * Delta_time;
+            float Previous_y = Hitbox.y;
             Hitbox.y += Velocity_y * Delta_time;
             On_ground = 0;
 
-            // Vertical block collision
-            Rectangle Vertical_block;
-
-            if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size)) {
-
-                Vertical_block = (Rectangle){
-                    Collision_block_x,
-                    Collision_block_y,
-                    Collision_block_width,
-                    Collision_block_height
+            if (Velocity_y > 0){
+                Rectangle Foot_probe = {
+                    Hitbox.x + 2.0f, Hitbox.y + Hitbox.height, Hitbox.width - 4.0f, 2.0f
                 };
 
-                if (Velocity_y > 0) {
-                    Hitbox.y = Vertical_block.y - Hitbox.height;
+            if (Check_grid_collision(Foot_probe, Solid, Grid_x, Grid_y, Cell_size)) {
+
+                float Block_top = Collision_block_y;
+
+                // Only land if the feet crossed the block's top
+                if (Previous_y + Hitbox.height <= Block_top) {
+                    Hitbox.y = Block_top - Hitbox.height;
                     Velocity_y = 0;
                     On_ground = 1;
                 }
-                else if (Velocity_y < 0) {
-                    Hitbox.y = Vertical_block.y + Vertical_block.height;
+                else {
+                    Hitbox.y = Previous_y;
                     Velocity_y = 0;
                 }
             }
+        }
+        else if (Velocity_y < 0) {
+            Rectangle Head_probe = {
+                Hitbox.x + 2.0f, Hitbox.y, Hitbox.width - 4.0f, 2.0f
+            };
+
+            if (Check_grid_collision(Head_probe, Solid, Grid_x, Grid_y, Cell_size)) {
+                float Block_bottom = Collision_block_y + Collision_block_height;
+
+                // Only stop the jump if the head crossed the block's bottom
+                if (Previous_y >= Block_bottom - 2.0f) {
+                    Hitbox.y = Block_bottom;
+                    Velocity_y = 0;
+                } else {
+                    Hitbox.y = Previous_y;
+                    Velocity_y = 0;
+                }
+            }
+        }
+
 
             // Ground collision
             float Ground_y = Grid_y + (Rows * Cell_size) - Hitbox.height;
@@ -417,7 +484,7 @@ int main() {
             Rectangle Ground_block;
 
             if (Velocity_y > 0 &&
-                Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size)) {
+                Check_grid_collision(Foot_sensor, Solid, Grid_x, Grid_y, Cell_size)) {
 
                 Ground_block = (Rectangle){
                     Collision_block_x,
@@ -504,6 +571,11 @@ int main() {
         DrawText(
             TextFormat("ROWS: %d", Total_rows_cleared),
              20, 50, 20, LIGHTGRAY
+        );
+
+        DrawText(
+            TextFormat("HIGH SCORE: %d", High_score),
+                20, 80, 20, YELLOW
         );
 
         Rectangle Background_source = {
