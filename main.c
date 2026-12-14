@@ -19,10 +19,15 @@ int Collision_block_y = 0;
 int Collision_block_width = 0;
 int Collision_block_height = 0;
 
+typedef struct Clear_rows_result {
+    int Rows_cleared;
+    int Character_active;
+} Clear_rows_result;
+
 // func declarations
 int Can_place_block(int [20][10], int [5][2], int, int, int); 
 void Place_block(int [20][10], int [5][2], int, int, int, int);
-int Clear_full_rows(int [20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int *Character_active);
+Clear_rows_result Clear_full_rows(int [20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int Character_active);
 Texture2D LoadSprite(const char relativePath[]);
 void DrawBlockTexture(Texture2D Texture, Rectangle Destination);
 int Check_grid_collision(Rectangle, int [20][10], int, int, int);
@@ -183,7 +188,7 @@ int main() {
             BeginDrawing();
             ClearBackground(BLACK);
             
-            const char *Title = "TETWIST";
+            const char Title[] = "TETWIST";
             int Title_width = MeasureText(Title, 48);
             DrawText(
                 Title,
@@ -196,7 +201,7 @@ int main() {
             DrawRectangleRec(Start_button, Button_hovered ? SKYBLUE : BLUE);
             DrawRectangleLinesEx(Start_button, 4, RAYWHITE);
 
-            const char *Start_label = "START GAME";
+            const char Start_label[] = "START GAME";
             int Start_label_width = MeasureText(Start_label, 30);
             DrawText(
                 Start_label,
@@ -206,7 +211,7 @@ int main() {
                 RAYWHITE
             );
 
-            const char *Music_credit = "Music: Morunas - Autumn Days";
+            const char Music_credit[] = "Music: Morunas - Autumn Days";
             int Music_credit_width = MeasureText(Music_credit, 16);
             DrawText(
                 Music_credit,
@@ -334,7 +339,16 @@ int main() {
                 }
                 else {
                     Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_texture + 1);
-                   int Rows_cleared = Clear_full_rows(Grid, Hitbox, Grid_x, Grid_y, Cell_size, &Character_active);
+                   Clear_rows_result Clear_result = Clear_full_rows(
+                       Grid,
+                       Hitbox,
+                       Grid_x,
+                       Grid_y,
+                       Cell_size,
+                       Character_active
+                   );
+                   int Rows_cleared = Clear_result.Rows_cleared;
+                   Character_active = Clear_result.Character_active;
 
                    Total_rows_cleared += Rows_cleared;
 
@@ -731,10 +745,6 @@ int main() {
             );
         }
 
-        if (Game_over) {
-            DrawText("GAME OVER", Grid_x + 45, Grid_y + 340, 24, WHITE);
-        }
-
         // Draw the character only when it is active.
         if (Character_active) {
             Texture2D Active_texture = Is_dashing ? Dash_Character : Character;
@@ -814,7 +824,7 @@ int main() {
             };
             DrawRectangleRec(Game_over_overlay, Fade(GRAY, 0.65f));
 
-            const char *Game_over_text = "GAME OVER";
+            const char Game_over_text[] = "GAME OVER";
             int Game_over_width = MeasureText(Game_over_text, 48);
             int Game_over_x = Grid_x + (Columns * Cell_size - Game_over_width) / 2;
             int Game_over_y = Grid_y + 220;
@@ -852,8 +862,8 @@ int main() {
             DrawRectangleRec(Home_button, (Home_hovered || Home_selected) ? SKYBLUE : BLUE);
             DrawRectangleLinesEx(Home_button, 4, RAYWHITE);
 
-            const char *Restart_label = "RESTART";
-            const char *Home_label = "BACK TO HOME";
+            const char Restart_label[] = "RESTART";
+            const char Home_label[] = "BACK TO HOME";
             int Restart_label_width = MeasureText(Restart_label, 28);
             int Home_label_width = MeasureText(Home_label, 28);
             DrawText(
@@ -996,11 +1006,11 @@ void Place_block(int Grid[20][10], int Cells[5][2], int Cell_count, int Piece_x,
     }
 }
 
-int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int *Character_active) {
+Clear_rows_result Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int Character_active) {
     int Rows_cleared = 0;
 
-    int Character_row = (int)((Hitbox.y + Hitbox.height / 2 - Grid_y) / Cell_size);
-    int Character_column = (int)((Hitbox.x + Hitbox.width / 2 - Grid_x) / Cell_size);
+    int Character_row = (Hitbox.y + Hitbox.height / 2 - Grid_y) / Cell_size;
+    int Character_column = (Hitbox.x + Hitbox.width / 2 - Grid_x) / Cell_size;
 
     for (int Row = 19; Row >= 0; Row--) {
 
@@ -1016,7 +1026,7 @@ int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, 
         int Is_full = (Empty_cells == 0);
         
         int Character_in_row =
-            (*Character_active &&
+            (Character_active &&
              Empty_cells == 1 &&
              Row == Character_row &&
              Empty_column == Character_column);
@@ -1024,7 +1034,7 @@ int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, 
         if (Is_full || Character_in_row) {
 
             if (Character_in_row) {
-                *Character_active = 0;
+                Character_active = 0;
             }
 
             for (int Move_row = Row; Move_row > 0; Move_row--) {
@@ -1037,7 +1047,7 @@ int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, 
                 Grid[0][Column] = 0;
             }
 
-            if (*Character_active && Row > Character_row) {
+            if (Character_active && Row > Character_row) {
                 Character_row++;
             }
 
@@ -1046,7 +1056,8 @@ int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, 
         }
     }
 
-    return Rows_cleared;
+    Clear_rows_result Result = {Rows_cleared, Character_active};
+    return Result;
 }
 
 Texture2D LoadSprite(const char relativePath[]) // sprite loading function
@@ -1073,8 +1084,8 @@ void DrawBlockTexture(Texture2D Texture, Rectangle Destination)
         Rectangle Source = {
             0,
             0,
-            (float)Texture.width,
-            (float)Texture.height
+            Texture.width,
+            Texture.height
         };
         DrawTexturePro(
             Texture,
@@ -1090,10 +1101,10 @@ void DrawBlockTexture(Texture2D Texture, Rectangle Destination)
 int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Grid_y, int Cell_size)
 {
     const float inset = 2.0f;
-    int left_col = (int)((Hitbox.x + inset - Grid_x) / Cell_size);
-    int right_col = (int)((Hitbox.x + Hitbox.width - inset - Grid_x) / Cell_size);
-    int top_row = (int)((Hitbox.y + inset - Grid_y) / Cell_size);
-    int bottom_row = (int)((Hitbox.y + Hitbox.height - inset - Grid_y) / Cell_size);
+    int left_col = (Hitbox.x + inset - Grid_x) / Cell_size;
+    int right_col = (Hitbox.x + Hitbox.width - inset - Grid_x) / Cell_size;
+    int top_row = (Hitbox.y + inset - Grid_y) / Cell_size;
+    int bottom_row = (Hitbox.y + Hitbox.height - inset - Grid_y) / Cell_size;
 
     for(int r = top_row; r <= bottom_row; r++){
         for(int c = left_col; c <= right_col; c++){
