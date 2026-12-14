@@ -206,6 +206,16 @@ int main() {
                 RAYWHITE
             );
 
+            const char *Music_credit = "Music: Morunas - Autumn Days";
+            int Music_credit_width = MeasureText(Music_credit, 16);
+            DrawText(
+                Music_credit,
+                Window_width - Music_credit_width - 12,
+                Window_height - 28,
+                16,
+                LIGHTGRAY
+            );
+
             EndDrawing();
             continue;
         }
