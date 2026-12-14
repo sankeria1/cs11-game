@@ -114,6 +114,7 @@ int main() {
     const float Block_fall_interval = 0.5f;
     int Game_started = 0;
     int Game_over = 0;
+    int Game_over_selection = 0;
     int Character_active = 1;
     int Score = 0;
     int Total_rows_cleared = 0;
@@ -796,9 +797,19 @@ int main() {
             int Restart_hovered = CheckCollisionPointRec(Mouse_position, Restart_button);
             int Home_hovered = CheckCollisionPointRec(Mouse_position, Home_button);
 
-            DrawRectangleRec(Restart_button, Restart_hovered ? SKYBLUE : BLUE);
+            if (IsKeyPressed(KEY_UP)) {
+                Game_over_selection = 0;
+            }
+            else if (IsKeyPressed(KEY_DOWN)) {
+                Game_over_selection = 1;
+            }
+
+            int Restart_selected = Game_over_selection == 0;
+            int Home_selected = Game_over_selection == 1;
+
+            DrawRectangleRec(Restart_button, (Restart_hovered || Restart_selected) ? SKYBLUE : BLUE);
             DrawRectangleLinesEx(Restart_button, 4, RAYWHITE);
-            DrawRectangleRec(Home_button, Home_hovered ? SKYBLUE : BLUE);
+            DrawRectangleRec(Home_button, (Home_hovered || Home_selected) ? SKYBLUE : BLUE);
             DrawRectangleLinesEx(Home_button, 4, RAYWHITE);
 
             const char *Restart_label = "RESTART";
@@ -820,7 +831,8 @@ int main() {
                 RAYWHITE
             );
 
-            if (Restart_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if ((Restart_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) ||
+                (IsKeyPressed(KEY_ENTER) && Restart_selected)) {
                 for (int Row = 0; Row < Rows; Row++) {
                     for (int Column = 0; Column < Columns; Column++) {
                         Grid[Row][Column] = 0;
@@ -857,7 +869,8 @@ int main() {
                 Total_rows_cleared = 0;
                 Game_over = 0;
             }
-            else if (Home_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            else if ((Home_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) ||
+                     (IsKeyPressed(KEY_ENTER) && Home_selected)) {
                 for (int Row = 0; Row < Rows; Row++) {
                     for (int Column = 0; Column < Columns; Column++) {
                         Grid[Row][Column] = 0;
