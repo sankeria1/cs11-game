@@ -40,14 +40,21 @@ int main() {
     //Sprite implementation
     Texture2D Character = LoadSprite("sprites/cs11_cv2.3f.png");
     Texture2D Dash_Character = LoadSprite("sprites/cs11_fcdv3.png");
-    
-    // animation setup(will be changed to a struct later)
+    Texture2D Back_Ground = LoadSprite("sprites/cs11_bgv3.png");
+    // background animation setup
+    int totalFrames = 3;
+    float frameWidth = Back_Ground.width / totalFrames;
+    int currentFrame = 0;
+    float frameTimer = 0.0f;
+    float frameSpeed = 0.2f;
+
+    // animation setup
     const int Frame_size = 50;
     const int Character_frame_count = 16;
     float Animation_time = 0.0f;
     int Character_frame = 0;
     int Facing_right = 1;
-
+    
     //dash animation setup
     const int Dash_frame_count = 9;
     const float Dash_frame_speed = 0.040f; // 45 ms per frame
@@ -124,7 +131,7 @@ int main() {
     while (!WindowShouldClose()) {
 
         float Delta_time = GetFrameTime();
-
+        
         if (!Game_started)
         {
             Rectangle Start_button = {
@@ -146,6 +153,7 @@ int main() {
 
             BeginDrawing();
             ClearBackground(BLACK);
+            
 
             const char *Title = "MODIFIED TETRIS";
             int Title_width = MeasureText(Title, 48);
@@ -474,7 +482,7 @@ int main() {
                     Grid_y + (Row * Cell_size),
                     Cell_size,
                     Cell_size,
-                    DARKGRAY
+                    Fade(BLACK, 0.0f)
                 );
 
                 DrawRectangleLines(
