@@ -103,7 +103,10 @@ int main() {
     
     float Block_fall_timer = 0.0f;
     const float Block_fall_interval = 0.5f;
+    int Game_started = 0;
     int Game_over = 0;
+    int Score = 0;
+    int Total_rows_cleared = 0;
 
     //Hitbox
     Rectangle Hitbox = {
