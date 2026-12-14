@@ -38,8 +38,8 @@ int main() {
     SetTargetFPS(60);
 
     //Sprite implementation
-    Texture2D Character = LoadSprite("sprites/cs11_cv2.png");
-    Texture2D Dash_Character = LoadSprite("sprites/cs11_fcdv2.png");
+    Texture2D Character = LoadSprite("sprites/cs11_cv2.3f.png");
+    Texture2D Dash_Character = LoadSprite("sprites/cs11_fcdv3.png");
     
     // animation setup(will be changed to a struct later)
     const int Frame_size = 50;
