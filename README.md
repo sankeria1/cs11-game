@@ -17,3 +17,5 @@ Game description:
 Terms:
 cell - a single box of the grid like platfrom from tetris
 block - a group of boxes that forms T, L, a square 2 by 2 box, and etc.
+
+Gameplay music is loaded from `music/Morunas - Autumn Days (Official Video).mp3`. It starts after leaving the home screen and stops when returning home.

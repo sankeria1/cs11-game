@@ -33,6 +33,28 @@ int main() {
 
     InitWindow(Window_width, Window_height, "Modified Tetris");
     SetTargetFPS(60);
+    InitAudioDevice();
+
+    Music Background_music = {0};
+    int Background_music_valid = 0;
+    int Background_music_started = 0;
+    if (IsAudioDeviceReady()) {
+        Background_music = LoadMusicStream(TextFormat(
+            "%s%s",
+            GetApplicationDirectory(),
+            "music/Morunas - Autumn Days (Official Video).mp3"
+        ));
+        Background_music_valid = IsMusicValid(Background_music);
+        if (Background_music_valid) {
+            Background_music.looping = true;
+        }
+        else {
+            TraceLog(LOG_ERROR, "Unable to load gameplay music.");
+        }
+    }
+    else {
+        TraceLog(LOG_ERROR, "Unable to initialize audio device.");
+    }
 
     //Sprite implementation
     Texture2D Character = LoadSprite("sprites/cs11_cv2.3f.png");
@@ -161,7 +183,7 @@ int main() {
             BeginDrawing();
             ClearBackground(BLACK);
             
-            const char *Title = "MODIFIED TETRIS";
+            const char *Title = "TETWIST";
             int Title_width = MeasureText(Title, 48);
             DrawText(
                 Title,
@@ -186,6 +208,14 @@ int main() {
 
             EndDrawing();
             continue;
+        }
+
+        if (Background_music_valid) {
+            if (!Background_music_started) {
+                PlayMusicStream(Background_music);
+                Background_music_started = 1;
+            }
+            UpdateMusicStream(Background_music);
         }
 
         frameTimer += Delta_time;
@@ -905,6 +935,10 @@ int main() {
                 Block_fall_timer = 0.0f;
                 Score = 0;
                 Total_rows_cleared = 0;
+                if (Background_music_started) {
+                    StopMusicStream(Background_music);
+                    Background_music_started = 0;
+                }
                 Game_started = 0;
                 Game_over = 0;
             }
@@ -918,6 +952,13 @@ int main() {
     UnloadTexture(Back_Ground);
     for (int Texture_index = 0; Texture_index < 3; Texture_index++) {
         UnloadTexture(Block_textures[Texture_index]);
+    }
+    if (Background_music_valid) {
+        StopMusicStream(Background_music);
+        UnloadMusicStream(Background_music);
+    }
+    if (IsAudioDeviceReady()) {
+        CloseAudioDevice();
     }
 
     CloseWindow();
