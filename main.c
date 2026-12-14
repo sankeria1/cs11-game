@@ -24,7 +24,7 @@ const Color Block_colors[7] = {
 // func declarations
 int Can_place_block(int [20][10], int [5][2], int, int, int); 
 void Place_block(int [20][10], int [5][2], int, int, int, int);
-void Clear_full_rows(int [20][10]);
+void Clear_full_rows(int [20][10], Rectangle, int, int, int);
 Texture2D LoadSprite(const char relativePath[]);
 int Check_grid_collision(Rectangle, int [20][10], int, int, int, Rectangle *);
 
@@ -191,7 +191,7 @@ int main() {
                 }
                 else {
                     Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_piece + 1);
-                    Clear_full_rows(Grid);
+                    Clear_full_rows(Grid, Hitbox, Grid_x, Grid_y, Cell_size);
 
                     // Check if newly locked block buried the character
                     if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, 0)){
@@ -516,25 +516,46 @@ void Place_block(int Grid[20][10], int Cells[5][2], int Cell_count, int Piece_x,
     }
 }
 
-void Clear_full_rows(int Grid[20][10]) {
+void Clear_full_rows(int Grid[20][10], Rectangle Hitbox,
+                     int Grid_x, int Grid_y, int Cell_size) {
+
+    int Character_row = (int)((Hitbox.y + Hitbox.height / 2 - Grid_y) / Cell_size);
+    int Character_column = (int)((Hitbox.x + Hitbox.width / 2 - Grid_x) / Cell_size);
+
     for (int Row = 19; Row >= 0; Row--) {
-        int Is_full = 1;
+        int Empty_cells = 0;
+        int Empty_column = -1;
+
         for (int Column = 0; Column < 10; Column++) {
             if (Grid[Row][Column] == 0) {
-                Is_full = 0;
-                break;
+                Empty_cells++;
+                Empty_column = Column;
             }
         }
 
-        if (Is_full) {
+        int Is_full = (Empty_cells == 0);
+
+        int Character_in_row =
+            (Empty_cells == 1 &&
+             Row == Character_row &&
+             Empty_column == Character_column);
+
+        if (Is_full || Character_in_row) {
+
             for (int Move_row = Row; Move_row > 0; Move_row--) {
                 for (int Column = 0; Column < 10; Column++) {
                     Grid[Move_row][Column] = Grid[Move_row - 1][Column];
                 }
             }
+
             for (int Column = 0; Column < 10; Column++) {
                 Grid[0][Column] = 0;
             }
+            
+            if (Character_in_row) {
+                Grid[Row][Character_column] = 0;
+            }
+
             Row++;
         }
     }
