@@ -14,10 +14,6 @@ const int Block_cell_counts[7] = {4, 4, 4, 4, 4, 4, 4};
 const int Block_widths[7] = {4, 3, 3, 2, 3, 3, 3};
 const int Block_heights[7] = {1, 2, 2, 2, 2, 2, 2};
 
-const Color Block_colors[7] = {
-    SKYBLUE, BLUE, ORANGE, YELLOW, GREEN, PURPLE, RED
-};
-
 int Collision_block_x = 0;
 int Collision_block_y = 0;
 int Collision_block_width = 0;
@@ -28,6 +24,7 @@ int Can_place_block(int [20][10], int [5][2], int, int, int);
 void Place_block(int [20][10], int [5][2], int, int, int, int);
 int Clear_full_rows(int [20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int *Character_active);
 Texture2D LoadSprite(const char relativePath[]);
+void DrawBlockTexture(Texture2D Texture, Rectangle Destination);
 int Check_grid_collision(Rectangle, int [20][10], int, int, int);
 
 int main() {
@@ -41,6 +38,11 @@ int main() {
     Texture2D Character = LoadSprite("sprites/cs11_cv2.3f.png");
     Texture2D Dash_Character = LoadSprite("sprites/cs11_fcdv3.png");
     Texture2D Back_Ground = LoadSprite("sprites/cs11_bgv3.png");
+    Texture2D Block_textures[3] = {
+        LoadSprite("sprites/cs11_blckt2.png"),
+        LoadSprite("sprites/cs11_blckt3.png"),
+        LoadSprite("sprites/cs11_blckt4.png")
+    };
     // background animation setup
     int totalFrames = 3;
     float frameWidth = Back_Ground.width / totalFrames;
@@ -88,6 +90,8 @@ int main() {
 
     int Falling_piece = GetRandomValue(0, 6);
     int Next_piece = GetRandomValue(0, 6);
+    int Falling_texture = GetRandomValue(0, 2);
+    int Next_texture = GetRandomValue(0, 2);
     
     int Rotation_size = (Falling_piece == 0) ? 4 : 3;
 
@@ -124,7 +128,7 @@ int main() {
 
     float Velocity_y = 0;
     float Gravity = 2000.0f * Cell_scale;
-    float Jump_force = -425.0f * Cell_scale;
+    float Jump_force = -450.0f * Cell_scale;
 
     int On_ground = 1;
 
@@ -180,6 +184,12 @@ int main() {
 
             EndDrawing();
             continue;
+        }
+
+        frameTimer += Delta_time;
+        while (frameTimer >= frameSpeed) {
+            frameTimer -= frameSpeed;
+            currentFrame = (currentFrame + 1) % totalFrames;
         }
         
         if (!Game_over)
@@ -253,7 +263,7 @@ int main() {
                     Falling_y++;
                 }
                 else {
-                    Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_piece + 1);
+                    Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_texture + 1);
                    int Rows_cleared = Clear_full_rows(Grid, Hitbox, Grid_x, Grid_y, Cell_size, &Character_active);
 
                    Total_rows_cleared += Rows_cleared;
@@ -271,6 +281,8 @@ int main() {
 
                     Falling_piece = Next_piece;
                     Next_piece = GetRandomValue(0, 6);
+                    Falling_texture = Next_texture;
+                    Next_texture = GetRandomValue(0, 2);
                     
                     // Respawn the character
                     if (!Character_active) {
@@ -494,6 +506,29 @@ int main() {
              20, 50, 20, LIGHTGRAY
         );
 
+        Rectangle Background_source = {
+            currentFrame * frameWidth,
+            0,
+            frameWidth,
+            Back_Ground.height
+        };
+        Rectangle Background_destination = {
+            Grid_x,
+            Grid_y,
+            Columns * Cell_size,
+            Rows * Cell_size + 24
+        };
+        if (IsTextureValid(Back_Ground)) {
+            DrawTexturePro(
+                Back_Ground,
+                Background_source,
+                Background_destination,
+                (Vector2){0, 0},
+                0,
+                WHITE
+            );
+        }
+
         // Draw grid
         for (int Row = 0; Row < Rows; Row++) {
             for (int Column = 0; Column < Columns; Column++) {
@@ -502,7 +537,7 @@ int main() {
                     Grid_y + (Row * Cell_size),
                     Cell_size,
                     Cell_size,
-                    DARKGRAY
+                    Fade(BLACK, 0.0f)
                 );
 
                 DrawRectangleLines(
@@ -510,16 +545,18 @@ int main() {
                     Grid_y + (Row * Cell_size),
                     Cell_size,
                     Cell_size,
-                    GRAY
+                    Fade(GRAY, 0.0f)
                 );
 
                 if (Grid[Row][Column] != 0) {
-                    DrawRectangle(
-                        Grid_x + (Column * Cell_size) + 1,
-                        Grid_y + (Row * Cell_size) + 1,
-                        Cell_size - 2,
-                        Cell_size - 2,
-                        Block_colors[Grid[Row][Column] - 1]
+                    DrawBlockTexture(
+                        Block_textures[Grid[Row][Column] - 1],
+                        (Rectangle){
+                            Grid_x + (Column * Cell_size) + 1,
+                            Grid_y + (Row * Cell_size) + 1,
+                            Cell_size - 2,
+                            Cell_size - 2
+                        }
                     );
                 }
             }
@@ -529,12 +566,14 @@ int main() {
             for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
                 int Column = Falling_x + Active_cells[Cell][0];
                 int Row = Falling_y + Active_cells[Cell][1];
-                DrawRectangle(
-                    Grid_x + (Column * Cell_size) + 1,
-                    Grid_y + (Row * Cell_size) + 1,
-                    Cell_size - 2,
-                    Cell_size - 2,
-                    Block_colors[Falling_piece]
+                DrawBlockTexture(
+                    Block_textures[Falling_texture],
+                    (Rectangle){
+                        Grid_x + (Column * Cell_size) + 1,
+                        Grid_y + (Row * Cell_size) + 1,
+                        Cell_size - 2,
+                        Cell_size - 2
+                    }
                 );
             }
         }
@@ -568,12 +607,14 @@ int main() {
         for (int Cell = 0; Cell < Block_cell_counts[Next_piece]; Cell++) {
             int Column = Block_cells[Next_piece][Cell * 2];
             int Row = Block_cells[Next_piece][Cell * 2 + 1];
-            DrawRectangle(
-                Preview_x + Column * Preview_cell_size,
-                Preview_y + Row * Preview_cell_size,
-                Preview_cell_size - 2,
-                Preview_cell_size - 2,
-                Block_colors[Next_piece]
+            DrawBlockTexture(
+                Block_textures[Next_texture],
+                (Rectangle){
+                    Preview_x + Column * Preview_cell_size,
+                    Preview_y + Row * Preview_cell_size,
+                    Preview_cell_size - 2,
+                    Preview_cell_size - 2
+                }
             );
         }
 
@@ -716,6 +757,8 @@ int main() {
 
                 Falling_piece = GetRandomValue(0, 6);
                 Next_piece = GetRandomValue(0, 6);
+                Falling_texture = GetRandomValue(0, 2);
+                Next_texture = GetRandomValue(0, 2);
                 Rotation_size = (Falling_piece == 0) ? 4 : 3;
                 Rotation_phase = 0;
                 Falling_x = (Columns - Rotation_size) / 2;
@@ -751,6 +794,8 @@ int main() {
 
                 Falling_piece = GetRandomValue(0, 6);
                 Next_piece = GetRandomValue(0, 6);
+                Falling_texture = GetRandomValue(0, 2);
+                Next_texture = GetRandomValue(0, 2);
                 Rotation_size = (Falling_piece == 0) ? 4 : 3;
                 Rotation_phase = 0;
                 Falling_x = (Columns - Rotation_size) / 2;
@@ -785,6 +830,10 @@ int main() {
 
     UnloadTexture(Character);
     UnloadTexture(Dash_Character);
+    UnloadTexture(Back_Ground);
+    for (int Texture_index = 0; Texture_index < 3; Texture_index++) {
+        UnloadTexture(Block_textures[Texture_index]);
+    }
 
     CloseWindow();
 
@@ -881,6 +930,27 @@ Texture2D LoadSprite(const char relativePath[]) // sprite loading function
     }
     return tex;
 }
+
+void DrawBlockTexture(Texture2D Texture, Rectangle Destination)
+{
+    if (IsTextureValid(Texture)) {
+        Rectangle Source = {
+            0,
+            0,
+            (float)Texture.width,
+            (float)Texture.height
+        };
+        DrawTexturePro(
+            Texture,
+            Source,
+            Destination,
+            (Vector2){0, 0},
+            0,
+            WHITE
+        );
+    }
+}
+
 int Check_grid_collision(Rectangle Hitbox, int Grid[20][10], int Grid_x, int Grid_y, int Cell_size)
 {
     const float inset = 2.0f;
