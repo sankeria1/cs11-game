@@ -1,7 +1,4 @@
 #include "raylib.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 const int Block_cells[7][8] = {
     {0, 0, 1, 0, 2, 0, 3, 0},
@@ -50,6 +47,7 @@ int main() {
     float Animation_time = 0.0f;
     int Character_frame = 0;
     int Facing_right = 1;
+
     //dash animation setup
     const int Dash_frame_count = 9;
     const float Dash_frame_speed = 0.040f; // 45 ms per frame
@@ -288,6 +286,8 @@ int main() {
             }
         }
         // Grid boundaries
+        if (!Game_over)
+        {
         float Min_x = Grid_x;
         float Max_x = Grid_x + (Columns * Cell_size) - Hitbox.width;
 
@@ -441,6 +441,17 @@ int main() {
                 Character_frame = (Character_frame + 1) % Character_frame_count;
             }
         }
+        }
+        else
+        {
+            Is_dashing = 0;
+            Animation_time += Delta_time;
+            if (Animation_time >= 0.1f)
+            {
+                Animation_time -= 0.1f;
+                Character_frame = (Character_frame + 1) % Character_frame_count;
+            }
+        }
 
         BeginDrawing();
 
@@ -538,10 +549,6 @@ int main() {
             );
         }
 
-        if (Game_over) {
-            DrawText("GAME OVER", Grid_x + 45, Grid_y + 340, 24, WHITE);
-        }
-
         Texture2D Active_texture = Is_dashing ? Dash_Character : Character;
         int Active_frame = Is_dashing ? Dash_frame : Character_frame;
 
@@ -574,6 +581,135 @@ int main() {
         }
         else {
             DrawRectangleRec(Hitbox, SKYBLUE);
+        }
+
+        if (Game_over) {
+            Rectangle Game_over_overlay = {
+                (float)Grid_x,
+                (float)Grid_y,
+                (float)(Columns * Cell_size),
+                (float)(Rows * Cell_size)
+            };
+            DrawRectangleRec(Game_over_overlay, Fade(GRAY, 0.65f));
+
+            const char *Game_over_text = "GAME OVER";
+            int Game_over_width = MeasureText(Game_over_text, 48);
+            int Game_over_x = Grid_x + (Columns * Cell_size - Game_over_width) / 2;
+            int Game_over_y = Grid_y + 220;
+            DrawText(Game_over_text, Game_over_x, Game_over_y, 48, RAYWHITE);
+
+            Rectangle Restart_button = {
+                Grid_x + (Columns * Cell_size - 280) / 2.0f,
+                Grid_y + 300,
+                280,
+                70
+            };
+            Rectangle Home_button = {
+                Grid_x + (Columns * Cell_size - 280) / 2.0f,
+                Grid_y + 390,
+                280,
+                70
+            };
+
+            Vector2 Mouse_position = GetMousePosition();
+            int Restart_hovered = CheckCollisionPointRec(Mouse_position, Restart_button);
+            int Home_hovered = CheckCollisionPointRec(Mouse_position, Home_button);
+
+            DrawRectangleRec(Restart_button, Restart_hovered ? SKYBLUE : BLUE);
+            DrawRectangleLinesEx(Restart_button, 4, RAYWHITE);
+            DrawRectangleRec(Home_button, Home_hovered ? SKYBLUE : BLUE);
+            DrawRectangleLinesEx(Home_button, 4, RAYWHITE);
+
+            const char *Restart_label = "RESTART";
+            const char *Home_label = "BACK TO HOME";
+            int Restart_label_width = MeasureText(Restart_label, 28);
+            int Home_label_width = MeasureText(Home_label, 28);
+            DrawText(
+                Restart_label,
+                (int)(Restart_button.x + (Restart_button.width - Restart_label_width) / 2),
+                (int)(Restart_button.y + 21),
+                28,
+                RAYWHITE
+            );
+            DrawText(
+                Home_label,
+                (int)(Home_button.x + (Home_button.width - Home_label_width) / 2),
+                (int)(Home_button.y + 21),
+                28,
+                RAYWHITE
+            );
+
+            if (Restart_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                for (int Row = 0; Row < Rows; Row++) {
+                    for (int Column = 0; Column < Columns; Column++) {
+                        Grid[Row][Column] = 0;
+                    }
+                }
+
+                Falling_piece = GetRandomValue(0, 6);
+                Next_piece = GetRandomValue(0, 6);
+                Rotation_size = (Falling_piece == 0) ? 4 : 3;
+                Rotation_phase = 0;
+                Falling_x = (Columns - Rotation_size) / 2;
+                Falling_y = 0;
+
+                Offset_x = (Falling_piece == 3) ? 1 : 0;
+                Offset_y = (Falling_piece == 0) ? 1 : 0;
+                for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+                    Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2] + Offset_x;
+                    Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1] + Offset_y;
+                }
+
+                Hitbox.x = Grid_x + (Columns / 2) * Cell_size;
+                Hitbox.y = Grid_y + Rows * Cell_size - Cell_size;
+                Velocity_y = 0;
+                On_ground = 1;
+                Is_dashing = 0;
+                Dash_timer = 0.0f;
+                Dash_frame = 0;
+                Character_frame = 0;
+                Animation_time = 0.0f;
+                Block_fall_timer = 0.0f;
+                Score = 0;
+                Total_rows_cleared = 0;
+                Game_over = 0;
+            }
+            else if (Home_hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                for (int Row = 0; Row < Rows; Row++) {
+                    for (int Column = 0; Column < Columns; Column++) {
+                        Grid[Row][Column] = 0;
+                    }
+                }
+
+                Falling_piece = GetRandomValue(0, 6);
+                Next_piece = GetRandomValue(0, 6);
+                Rotation_size = (Falling_piece == 0) ? 4 : 3;
+                Rotation_phase = 0;
+                Falling_x = (Columns - Rotation_size) / 2;
+                Falling_y = 0;
+
+                Offset_x = (Falling_piece == 3) ? 1 : 0;
+                Offset_y = (Falling_piece == 0) ? 1 : 0;
+                for (int Cell = 0; Cell < Block_cell_counts[Falling_piece]; Cell++) {
+                    Active_cells[Cell][0] = Block_cells[Falling_piece][Cell * 2] + Offset_x;
+                    Active_cells[Cell][1] = Block_cells[Falling_piece][Cell * 2 + 1] + Offset_y;
+                }
+
+                Hitbox.x = Grid_x + (Columns / 2) * Cell_size;
+                Hitbox.y = Grid_y + Rows * Cell_size - Cell_size;
+                Velocity_y = 0;
+                On_ground = 1;
+                Is_dashing = 0;
+                Dash_timer = 0.0f;
+                Dash_frame = 0;
+                Character_frame = 0;
+                Animation_time = 0.0f;
+                Block_fall_timer = 0.0f;
+                Score = 0;
+                Total_rows_cleared = 0;
+                Game_started = 0;
+                Game_over = 0;
+            }
         }
 
         EndDrawing();
