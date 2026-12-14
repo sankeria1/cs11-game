@@ -29,7 +29,7 @@ int Collision_block_height = 0;
 // func declarations
 int Can_place_block(int [20][10], int [5][2], int, int, int); 
 void Place_block(int [20][10], int [5][2], int, int, int, int);
-int Clear_full_rows(int [20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size);
+int Clear_full_rows(int [20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int *Character_active);
 Texture2D LoadSprite(const char relativePath[]);
 int Check_grid_collision(Rectangle, int [20][10], int, int, int);
 
@@ -105,6 +105,7 @@ int main() {
     const float Block_fall_interval = 0.5f;
     int Game_started = 0;
     int Game_over = 0;
+    int Character_active = 1;
     int Score = 0;
     int Total_rows_cleared = 0;
 
@@ -248,9 +249,8 @@ int main() {
                 }
                 else {
                     Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_piece + 1);
-                   int Rows_cleared =  Clear_full_rows(Grid, Hitbox, Grid_x, Grid_y, Cell_size);
-
-                   Total_rows_cleared += Rows_cleared;
+                    int Rows_cleared = Clear_full_rows(Grid, Hitbox, Grid_x, Grid_y, Cell_size, &Character_active);
+                    Total_rows_cleared += Rows_cleared;
 
                    if (Rows_cleared == 1) Score += 100;
                    if (Rows_cleared == 2) Score += 300;
@@ -259,12 +259,27 @@ int main() {
 
 
                     // Check if newly locked block buried the character
-                    if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size)){
+                    if (Character_active && Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size)) {
                         Game_over = 1;
                     }
-
+                    
                     Falling_piece = Next_piece;
                     Next_piece = GetRandomValue(0, 6);
+                    
+                    // Respawn the character
+                    if (!Character_active) {
+                    
+                        Character_active = 1;
+                    
+                        Hitbox.x = Grid_x + (Columns / 2) * Cell_size;
+                        Hitbox.y = Grid_y - Cell_size;
+                    
+                        Velocity_y = 0;
+                        On_ground = 0;
+                    
+                        Is_dashing = 0;
+                        Dash_timer = 0.0f;
+                    }
                     
                     Rotation_size = (Falling_piece == 0) ? 4 :3;
 
@@ -287,158 +302,176 @@ int main() {
                 }
             }
         }
-        // Grid boundaries
-        float Min_x = Grid_x;
-        float Max_x = Grid_x + (Columns * Cell_size) - Hitbox.width;
+        
+        // Character movement and physics
+        if (Character_active && !Game_over) {
+            // Grid boundaries
+            float Min_x = Grid_x;
+            float Max_x = Grid_x + (Columns * Cell_size) - Hitbox.width;
 
-        if (Hitbox.x < Min_x) Hitbox.x = Min_x;
-        if (Hitbox.x > Max_x) Hitbox.x = Max_x;
-        //dash movement
-        if (IsKeyPressed(KEY_A) && !Is_dashing)
-            {
+            if (Hitbox.x < Min_x) Hitbox.x = Min_x;
+            if (Hitbox.x > Max_x) Hitbox.x = Max_x;
+
+            // Dash movement
+            if (IsKeyPressed(KEY_A) && !Is_dashing) {
                 Facing_right = 0;
                 Dash_start_x = Hitbox.x;
                 Dash_target_x = Hitbox.x - Cell_size;
+
                 if (Dash_target_x < Min_x) Dash_target_x = Min_x;
 
                 Is_dashing = 1;
                 Dash_timer = 0.0f;
                 Dash_frame = 0;
+
                 if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
             }
 
-        if (IsKeyPressed(KEY_D) && !Is_dashing)
-            {
+            if (IsKeyPressed(KEY_D) && !Is_dashing) {
                 Facing_right = 1;
                 Dash_start_x = Hitbox.x;
                 Dash_target_x = Hitbox.x + Cell_size;
+
                 if (Dash_target_x > Max_x) Dash_target_x = Max_x;
 
                 Is_dashing = 1;
                 Dash_timer = 0.0f;
                 Dash_frame = 0;
+
                 if (Velocity_y > 0.0f) Velocity_y *= 0.80f;
             }
 
-        // Jump
-        if (IsKeyPressed(KEY_W) && On_ground) {
-            Velocity_y = Jump_force;
+            // Jump
+            if (IsKeyPressed(KEY_W) && On_ground) {
+                Velocity_y = Jump_force;
+                On_ground = 0;
+            }
+
+            // Gravity
+            float Current_gravity = Is_dashing ? (Gravity * 0.8f) : Gravity;
+            Velocity_y += Current_gravity * Delta_time;
+            Hitbox.y += Velocity_y * Delta_time;
             On_ground = 0;
-        }
 
-        float Current_gravity = Is_dashing ? (Gravity * 0.8f) : Gravity;
-        Velocity_y += Current_gravity * Delta_time;
-        Hitbox.y += Velocity_y * Delta_time;
-        On_ground = 0;
+            // Vertical block collision
+            Rectangle Vertical_block;
 
-        //Vertical block collision (landing & bumping)
-        Rectangle Vertical_block;
-        if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size))
-        {
-            Vertical_block = (Rectangle){
-                Collision_block_x,
-                Collision_block_y,
-                Collision_block_width,
-                Collision_block_height
-            };
-            if (Velocity_y > 0) // falling onto top of block
-            {
-                Hitbox.y = Vertical_block.y - Hitbox.height;
-                Velocity_y = 0;
-                On_ground = 1;
-            }
-            else if (Velocity_y < 0)
-            {
-                Hitbox.y = Vertical_block.y + Vertical_block.height;
-                Velocity_y = 0;
-            }
-        }
+            if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size)) {
 
-        // ground collision
-        float Ground_y = Grid_y + (Rows * Cell_size) - Hitbox.height;
-        if (Hitbox.y >= Ground_y)
-        {
-            Hitbox.y = Ground_y;
-            if (Velocity_y > 0)
-            {
-                Velocity_y = 0;
-                On_ground = 1;
-            }
-
-        }
-        // Sensor when standing on a block
-        Rectangle Foot_sensor = { Hitbox.x + 2.0f, Hitbox.y + Hitbox.height, Hitbox.width - 4.0f, 2.0f };
-        Rectangle Ground_block;
-        if (Velocity_y > 0 && Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size))
-        {
-            Ground_block = (Rectangle){
-                Collision_block_x,
-                Collision_block_y,
-                Collision_block_width,
-                Collision_block_height
-            };
-            if (Hitbox.y + Hitbox.height <= Ground_block.y + 2.0f)
-            {
-                Hitbox.y = Ground_block.y - Hitbox.height;
-                Velocity_y = 0;
-                On_ground = 1;
-            }
-        }
-        if (Is_dashing)
-        {
-            Dash_timer += Delta_time;
-
-            
-            float progress = Dash_timer / Dash_duration;
-            if (progress >= 1.0f) progress = 1.0f;
-
-            float Next_x = Dash_start_x + (Dash_target_x - Dash_start_x) * progress;
-            Rectangle Next_hitbox = Hitbox;
-            Next_hitbox.x = Next_x;
-
-            Rectangle Collided_block;
-            if (Check_grid_collision(Next_hitbox, Grid, Grid_x, Grid_y, Cell_size))
-            {
-                Collided_block = (Rectangle){
+                Vertical_block = (Rectangle){
                     Collision_block_x,
                     Collision_block_y,
                     Collision_block_width,
                     Collision_block_height
                 };
-                if (Dash_target_x > Dash_start_x)
-                {
-                    //moving right
-                    Hitbox.x = Collided_block.x - Hitbox.width;
-                }
-                else{
-                    //moving left
-                    Hitbox.x = Collided_block.x + Collided_block.width;
-                }
-            Is_dashing = 0;
-            }
-            else
-            {
-                Hitbox.x = Next_x;
-                
-                Dash_frame = (int)(Dash_timer / Dash_frame_speed);
-                if (Dash_frame >= Dash_frame_count) Dash_frame = Dash_frame_count - 1;
 
-                // Snap to exact target cell
-                if (Is_dashing && Dash_timer >= Dash_duration)
-                {
-                    Hitbox.x = Dash_target_x;
+                if (Velocity_y > 0) {
+                    Hitbox.y = Vertical_block.y - Hitbox.height;
+                    Velocity_y = 0;
+                    On_ground = 1;
+                }
+                else if (Velocity_y < 0) {
+                    Hitbox.y = Vertical_block.y + Vertical_block.height;
+                    Velocity_y = 0;
+                }
+            }
+
+            // Ground collision
+            float Ground_y = Grid_y + (Rows * Cell_size) - Hitbox.height;
+
+            if (Hitbox.y >= Ground_y) {
+                Hitbox.y = Ground_y;
+
+                if (Velocity_y > 0) {
+                    Velocity_y = 0;
+                    On_ground = 1;
+                }
+            }
+
+            // Sensor when standing on a block
+            Rectangle Foot_sensor = {
+                Hitbox.x + 2.0f,
+                Hitbox.y + Hitbox.height,
+                Hitbox.width - 4.0f,
+                2.0f
+            };
+
+            Rectangle Ground_block;
+
+            if (Velocity_y > 0 &&
+                Check_grid_collision(Foot_sensor, Grid, Grid_x, Grid_y, Cell_size)) {
+
+                Ground_block = (Rectangle){
+                    Collision_block_x,
+                    Collision_block_y,
+                    Collision_block_width,
+                    Collision_block_height
+                };
+
+                if (Hitbox.y + Hitbox.height <= Ground_block.y + 2.0f) {
+                    Hitbox.y = Ground_block.y - Hitbox.height;
+                    Velocity_y = 0;
+                    On_ground = 1;
+                }
+            }
+
+            // Dash animation and movement
+            if (Is_dashing) {
+                Dash_timer += Delta_time;
+
+                float progress = Dash_timer / Dash_duration;
+                if (progress >= 1.0f) progress = 1.0f;
+
+                float Next_x = Dash_start_x +
+                    (Dash_target_x - Dash_start_x) * progress;
+
+                Rectangle Next_hitbox = Hitbox;
+                Next_hitbox.x = Next_x;
+
+                Rectangle Collided_block;
+
+                if (Check_grid_collision(Next_hitbox, Grid, Grid_x, Grid_y, Cell_size)) {
+
+                    Collided_block = (Rectangle){
+                        Collision_block_x,
+                        Collision_block_y,
+                        Collision_block_width,
+                        Collision_block_height
+                    };
+
+                    if (Dash_target_x > Dash_start_x) {
+                        Hitbox.x = Collided_block.x - Hitbox.width;
+                    }
+                    else {
+                        Hitbox.x = Collided_block.x + Collided_block.width;
+                    }
+
                     Is_dashing = 0;
                 }
+                else {
+                    Hitbox.x = Next_x;
+
+                    Dash_frame = (int)(Dash_timer / Dash_frame_speed);
+
+                    if (Dash_frame >= Dash_frame_count) {
+                        Dash_frame = Dash_frame_count - 1;
+                    }
+
+                    // Snap to exact target cell
+                    if (Is_dashing && Dash_timer >= Dash_duration) {
+                        Hitbox.x = Dash_target_x;
+                        Is_dashing = 0;
+                    }
+                }
             }
-        }
-        else
-        {
-            // Normal idle animation 
-            Animation_time += Delta_time;
-            if (Animation_time >= 0.1f)
-            {
-                Animation_time -= 0.1f;
-                Character_frame = (Character_frame + 1) % Character_frame_count;
+            else {
+                // Normal idle animation
+                Animation_time += Delta_time;
+
+                if (Animation_time >= 0.1f) {
+                    Animation_time -= 0.1f;
+                    Character_frame = (Character_frame + 1) % Character_frame_count;
+                }
             }
         }
 
@@ -542,48 +575,49 @@ int main() {
             DrawText("GAME OVER", Grid_x + 45, Grid_y + 340, 24, WHITE);
         }
 
-        Texture2D Active_texture = Is_dashing ? Dash_Character : Character;
-        int Active_frame = Is_dashing ? Dash_frame : Character_frame;
-
-        if (IsTextureValid(Active_texture))
-        {
-            Rectangle Source = {
-                Active_frame * Frame_size,
-                0,
-                Facing_right ? Frame_size : -Frame_size,
-                Frame_size
-            };
-
+        // Draw the character only when it is active.
+        if (Character_active) {
+            Texture2D Active_texture = Is_dashing ? Dash_Character : Character;
+            int Active_frame = Is_dashing ? Dash_frame : Character_frame;
+                
+            if (IsTextureValid(Active_texture)){
+                Rectangle Source = {
+                    Active_frame * Frame_size,
+                    0,
+                    Facing_right ? Frame_size : -Frame_size,
+                    Frame_size
+                };
             
-            Rectangle Destination = {
-                Hitbox.x + (Hitbox.width - Scaled_frame_size) / 2.0f,
-                Hitbox.y + Hitbox.height - Scaled_frame_size +
-                    (Is_dashing ? Dash_bottom_padding : Character_bottom_padding),
-                Scaled_frame_size,
-                Scaled_frame_size
-            };
-
-            DrawTexturePro(
-                Active_texture,
-                Source,
-                Destination,
-                (Vector2){0, 0},
-                0,
-                WHITE
-            );
+                Rectangle Destination = {
+                    Hitbox.x + (Hitbox.width - Scaled_frame_size) / 2.0f,
+                    Hitbox.y + Hitbox.height - Scaled_frame_size +
+                        (Is_dashing ? Dash_bottom_padding : Character_bottom_padding),
+                    Scaled_frame_size,
+                    Scaled_frame_size
+                };
+            
+                DrawTexturePro(
+                    Active_texture,
+                    Source,
+                    Destination,
+                    (Vector2){0, 0},
+                    0,
+                    WHITE
+                );
+            }
+                
+            else {
+                DrawRectangleRec(Hitbox, SKYBLUE);
+            }
         }
-        else {
-            DrawRectangleRec(Hitbox, SKYBLUE);
-        }
-
         EndDrawing();
     }
-
+    
     UnloadTexture(Character);
     UnloadTexture(Dash_Character);
-
+    
     CloseWindow();
-
+    
     return 0;
 }
 
@@ -607,13 +641,14 @@ void Place_block(int Grid[20][10], int Cells[5][2], int Cell_count, int Piece_x,
     }
 }
 
-int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size) {
+int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size, int *Character_active) {
     int Rows_cleared = 0;
 
     int Character_row = (int)((Hitbox.y + Hitbox.height / 2 - Grid_y) / Cell_size);
     int Character_column = (int)((Hitbox.x + Hitbox.width / 2 - Grid_x) / Cell_size);
-    
+
     for (int Row = 19; Row >= 0; Row--) {
+
         int Empty_cells = 0;
         int Empty_column = -1;
 
@@ -623,15 +658,19 @@ int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, 
                 Empty_column = Column;
             }
         }
-
         int Is_full = (Empty_cells == 0);
-
-         int Character_in_row =
-            (Empty_cells == 1 &&
+        
+        int Character_in_row =
+            (*Character_active &&
+             Empty_cells == 1 &&
              Row == Character_row &&
              Empty_column == Character_column);
 
         if (Is_full || Character_in_row) {
+
+            if (Character_in_row) {
+                *Character_active = 0;
+            }
 
             for (int Move_row = Row; Move_row > 0; Move_row--) {
                 for (int Column = 0; Column < 10; Column++) {
@@ -642,15 +681,16 @@ int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, 
             for (int Column = 0; Column < 10; Column++) {
                 Grid[0][Column] = 0;
             }
-            
-            if (Character_in_row) {
-                Grid[Row][Character_column] = 0;
+
+            if (*Character_active && Row > Character_row) {
+                Character_row++;
             }
-        
+
             Rows_cleared++;
             Row++;
         }
     }
+
     return Rows_cleared;
 }
 
