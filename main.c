@@ -24,7 +24,7 @@ const Color Block_colors[7] = {
 // func declarations
 int Can_place_block(int [20][10], int [5][2], int, int, int); 
 void Place_block(int [20][10], int [5][2], int, int, int, int);
-void Clear_full_rows(int [20][10]);
+int Clear_full_rows(int [20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size);
 Texture2D LoadSprite(const char relativePath[]);
 int Check_grid_collision(Rectangle, int [20][10], int, int, int, Rectangle *);
 
@@ -99,6 +99,8 @@ int main() {
     float Block_fall_timer = 0.0f;
     const float Block_fall_interval = 0.5f;
     int Game_over = 0;
+    int Score = 0;
+    int Total_rows_cleared = 0;
 
     //Hitbox
     Rectangle Hitbox = {
@@ -191,7 +193,15 @@ int main() {
                 }
                 else {
                     Place_block(Grid, Active_cells, Block_cell_counts[Falling_piece], Falling_x, Falling_y, Falling_piece + 1);
-                    Clear_full_rows(Grid);
+                   int Rows_cleared =  Clear_full_rows(Grid, Hitbox, Grid_x, Grid_y, Cell_size);
+
+                   Total_rows_cleared += Rows_cleared;
+
+                   if (Rows_cleared == 1) Score += 100;
+                   if (Rows_cleared == 2) Score += 300;
+                   if (Rows_cleared == 3) Score += 500;
+                   if (Rows_cleared >= 4) Score += 800;
+
 
                     // Check if newly locked block buried the character
                     if (Check_grid_collision(Hitbox, Grid, Grid_x, Grid_y, Cell_size, 0)){
@@ -364,6 +374,15 @@ int main() {
 
         ClearBackground(BLACK);
 
+        DrawText(
+            TextFormat("SCORE: %d", Score),
+            20, 20, 25, WHITE
+        );
+        DrawText(
+            TextFormat("ROWS: %d", Total_rows_cleared),
+             20, 50, 20, LIGHTGRAY
+        );
+
         // Draw grid
         for (int Row = 0; Row < Rows; Row++) {
             for (int Column = 0; Column < Columns; Column++) {
@@ -516,28 +535,51 @@ void Place_block(int Grid[20][10], int Cells[5][2], int Cell_count, int Piece_x,
     }
 }
 
-void Clear_full_rows(int Grid[20][10]) {
+int Clear_full_rows(int Grid[20][10], Rectangle Hitbox, int Grid_x, int Grid_y, int Cell_size) {
+    int Rows_cleared = 0;
+
+    int Character_row = (int)((Hitbox.y + Hitbox.height / 2 - Grid_y) / Cell_size);
+    int Character_column = (int)((Hitbox.x + Hitbox.width / 2 - Grid_x) / Cell_size);
+    
     for (int Row = 19; Row >= 0; Row--) {
-        int Is_full = 1;
+        int Empty_cells = 0;
+        int Empty_column = -1;
+
         for (int Column = 0; Column < 10; Column++) {
             if (Grid[Row][Column] == 0) {
-                Is_full = 0;
-                break;
+                Empty_cells++;
+                Empty_column = Column;
             }
         }
 
-        if (Is_full) {
+        int Is_full = (Empty_cells == 0);
+
+         int Character_in_row =
+            (Empty_cells == 1 &&
+             Row == Character_row &&
+             Empty_column == Character_column);
+
+        if (Is_full || Character_in_row) {
+
             for (int Move_row = Row; Move_row > 0; Move_row--) {
                 for (int Column = 0; Column < 10; Column++) {
                     Grid[Move_row][Column] = Grid[Move_row - 1][Column];
                 }
             }
+
             for (int Column = 0; Column < 10; Column++) {
                 Grid[0][Column] = 0;
             }
+            
+            if (Character_in_row) {
+                Grid[Row][Character_column] = 0;
+            }
+        
+            Rows_cleared++;
             Row++;
         }
     }
+    return Rows_cleared;
 }
 
 Texture2D LoadSprite(const char relativePath[]) // sprite loading function
