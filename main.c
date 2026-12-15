@@ -86,8 +86,8 @@ int main() {
     
     //dash animation setup
     const int Dash_frame_count = 9;
-    const float Dash_frame_speed = 0.040f; // 45 ms per frame
-    const float Dash_duration = Dash_frame_count * Dash_frame_speed; // 0.45s total
+    const float Dash_frame_speed = 0.040f; // 40 ms per frame
+    const float Dash_duration = Dash_frame_count * Dash_frame_speed; // 360 ms total duration
 
     int Is_dashing = 0;
     float Dash_timer = 0.0f;
@@ -781,39 +781,7 @@ int main() {
             }
         }
 
-        Texture2D Active_texture = Is_dashing ? Dash_Character : Character;
-        int Active_frame = Is_dashing ? Dash_frame : Character_frame;
-
-        if (IsTextureValid(Active_texture))
-        {
-            Rectangle Source = {
-                Active_frame * Frame_size,
-                0,
-                Facing_right ? Frame_size : -Frame_size,
-                Frame_size
-            };
-
-            
-            Rectangle Destination = {
-                Hitbox.x + (Hitbox.width - Scaled_frame_size) / 2.0f,
-                Hitbox.y + Hitbox.height - Scaled_frame_size +
-                    (Is_dashing ? Dash_bottom_padding : Character_bottom_padding),
-                Scaled_frame_size,
-                Scaled_frame_size
-            };
-
-            DrawTexturePro(
-                Active_texture,
-                Source,
-                Destination,
-                (Vector2){0, 0},
-                0,
-                WHITE
-            );
-        }
-        else {
-            DrawRectangleRec(Hitbox, SKYBLUE);
-        }
+        
 
         if (Game_over) {
             Rectangle Game_over_overlay = {
