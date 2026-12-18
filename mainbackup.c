@@ -57,8 +57,8 @@ int main() {
     
     //dash animation setup
     const int Dash_frame_count = 9;
-    const float Dash_frame_speed = 0.040f; // 45 ms per frame
-    const float Dash_duration = Dash_frame_count * Dash_frame_speed; // 0.45s total
+    const float Dash_frame_speed = 0.040f; // 40 ms per frame
+    const float Dash_duration = Dash_frame_count * Dash_frame_speed; // 360ms total
 
     int Is_dashing = 0;
     float Dash_timer = 0.0f;

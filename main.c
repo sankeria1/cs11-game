@@ -77,7 +77,7 @@ int main() {
     float frameTimer = 0.0f;
     float frameSpeed = 0.2f;
 
-    // animation setup
+    // idle animation setup
     const int Frame_size = 50;
     const int Character_frame_count = 16;
     float Animation_time = 0.0f;
